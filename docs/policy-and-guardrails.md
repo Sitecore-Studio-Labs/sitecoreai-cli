@@ -334,7 +334,7 @@ export const OPERATION_RISK: Record<OperationId, RiskTier> = {
   "cleanup-roles": "destructive",
   "cleanup-users": "destructive",
   "cleanup-site-residue": "destructive",
-  "recipe-push": "destructive",
+  "recipe-push-prune": "destructive",
   "deploy-environment-delete": "destructive",
   "deploy-project-delete": "destructive",
 };
@@ -343,6 +343,17 @@ export const OPERATION_RISK: Record<OperationId, RiskTier> = {
 Anything not listed is `write`. A security reviewer reads this one file to
 see everything scai treats as irreversible — the registry, not a literal
 scattered across runners, is the source of truth.
+
+A recipe push is rated by what it can change. Only a push run with
+`--allow-prune` can delete tenant items (a `PruneChildren` op in `delete`
+mode); without the flag such an op throws `POLICY_DENIED`, and `warn` mode
+only reports. So `scai provision recipe push --allow-prune` authorizes as
+`recipe-push-prune` (destructive), and every other push — creates, updates,
+and the rollback of its own creates on failure — is a plain `write`. An agent
+(`m2m` / `mcp` caller) can therefore push new and changed items on an
+environment whose ceiling is `write`, while pruning still needs an interactive
+human or a CI pipeline with `ciWrites`. The MCP `recipe_push` tool never
+passes `allowPrune`, so it is always a `write`.
 
 ### Wiring: one parameter, no new chokepoint
 

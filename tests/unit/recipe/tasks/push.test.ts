@@ -171,18 +171,31 @@ beforeEach(() => {
 });
 
 describe("runRecipePush — apply vs dry-run", () => {
-  it("enforces the allow-write gate and executes in apply mode", async () => {
+  it("enforces the allow-write gate at the write tier and executes in apply mode", async () => {
     const results = await runRecipePush({ allowWrite: true } as never);
+
+    // No --allow-prune: the push can only create and update, so it is
+    // gated as a plain write (no destructive operation id).
+    expect(shared.ensureAllowWrite).toHaveBeenCalledWith(
+      expect.anything(),
+      "test",
+      true,
+      undefined
+    );
+    expect(executeIr).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(executeIr).mock.calls[0][2]).toMatchObject({ mode: "apply" });
+    expect(results).toHaveLength(1);
+  });
+
+  it("gates a push with --allow-prune at the destructive recipe-push-prune tier", async () => {
+    await runRecipePush({ allowWrite: true, allowPrune: true } as never);
 
     expect(shared.ensureAllowWrite).toHaveBeenCalledWith(
       expect.anything(),
       "test",
       true,
-      "recipe-push"
+      "recipe-push-prune"
     );
-    expect(executeIr).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(executeIr).mock.calls[0][2]).toMatchObject({ mode: "apply" });
-    expect(results).toHaveLength(1);
   });
 
   it("skips the allow-write gate and executes in plan mode for --what-if", async () => {

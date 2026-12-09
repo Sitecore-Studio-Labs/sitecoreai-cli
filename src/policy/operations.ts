@@ -24,7 +24,7 @@ export type OperationId =
   | "cleanup-roles"
   | "cleanup-users"
   | "cleanup-site-residue"
-  | "recipe-push"
+  | "recipe-push-prune"
   | "deploy-environment-delete"
   | "deploy-project-delete";
 
@@ -42,7 +42,11 @@ export const OPERATION_RISK: Record<OperationId, RiskTier> = {
   "cleanup-roles": "destructive",
   "cleanup-users": "destructive",
   "cleanup-site-residue": "destructive",
-  "recipe-push": "destructive",
+  // A recipe push is rated by what it can do: only a push run with
+  // --allow-prune can delete tenant items (PruneChildren in "delete" mode).
+  // Every other push only creates and updates (plus the rollback of its own
+  // creates on failure) and stays at the default `write` tier.
+  "recipe-push-prune": "destructive",
   "deploy-environment-delete": "destructive",
   "deploy-project-delete": "destructive",
 };

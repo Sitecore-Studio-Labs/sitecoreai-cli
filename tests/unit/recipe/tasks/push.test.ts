@@ -175,12 +175,12 @@ describe("runRecipePush — apply vs dry-run", () => {
     const results = await runRecipePush({ allowWrite: true } as never);
 
     // No --allow-prune: the push can only create and update, so it is
-    // gated as a plain write (no destructive operation id).
+    // gated as `recipe-push` (write tier).
     expect(shared.ensureAllowWrite).toHaveBeenCalledWith(
       expect.anything(),
       "test",
       true,
-      undefined
+      "recipe-push"
     );
     expect(executeIr).toHaveBeenCalledTimes(1);
     expect(vi.mocked(executeIr).mock.calls[0][2]).toMatchObject({ mode: "apply" });

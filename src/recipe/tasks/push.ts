@@ -699,11 +699,11 @@ const assertFromCompiledFlags = (
  * The risk-registry operation a push authorizes as. Without --allow-prune
  * the executor never deletes a tenant item (a PruneChildren op in "delete"
  * mode throws POLICY_DENIED; "warn" mode only reports), so the push is a
- * create/update `write` and passes no operation id. With --allow-prune it
+ * create/update, registered as `recipe-push` at `write`. With --allow-prune it
  * may delete, so it authorizes as the destructive `recipe-push-prune`.
  */
-const pushRiskOperation = (options: RecipePushOptions): OperationId | undefined =>
-  options.allowPrune ? "recipe-push-prune" : undefined;
+const pushRiskOperation = (options: RecipePushOptions): OperationId =>
+  options.allowPrune ? "recipe-push-prune" : "recipe-push";
 
 export const runRecipePush = async (options: RecipePushOptions): Promise<ExecutionResult[]> => {
   const logger = toLogger(options);

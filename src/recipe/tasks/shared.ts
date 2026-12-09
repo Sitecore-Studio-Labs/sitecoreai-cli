@@ -672,9 +672,9 @@ export const resolveCompiledIrInputs = async (dir: string): Promise<RecipeInputR
 };
 
 // Re-exported from the shared gate so `recipe push` goes through the
-// same workspace-policy enforcement (ceiling, caller context, and the
-// `recipe-push-prune` destructive tier for --allow-prune pushes) as every
-// other write path. The
+// same workspace-policy enforcement (ceiling, caller context, the
+// `recipe-push` write tier and the `recipe-push-prune` destructive tier
+// for --allow-prune pushes) as every other write path. The
 // recipe-local copy that used to live here predated the policy layer.
 export { ensureAllowWrite } from "@/policy/allow-write";
 

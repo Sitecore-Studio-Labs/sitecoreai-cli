@@ -5,6 +5,7 @@ import { buildScaiEnvelope } from "@/shared/envelope";
 import { createScaiError } from "@/shared/errors";
 import type { EnvironmentConfiguration } from "@/config/types";
 import { discoverSites } from "@/authoring";
+import type { OperationId } from "@/policy";
 import { getAccessToken } from "../api/auth";
 import { createAuthoringClient } from "../api/authoring-client";
 import type { AuthoringApiClient, RemoteItem } from "../api/client";
@@ -694,6 +695,16 @@ const assertFromCompiledFlags = (
   }
 };
 
+/**
+ * The risk-registry operation a push authorizes as. Without --allow-prune
+ * the executor never deletes a tenant item (a PruneChildren op in "delete"
+ * mode throws POLICY_DENIED; "warn" mode only reports), so the push is a
+ * create/update, registered as `recipe-push` at `write`. With --allow-prune it
+ * may delete, so it authorizes as the destructive `recipe-push-prune`.
+ */
+const pushRiskOperation = (options: RecipePushOptions): OperationId =>
+  options.allowPrune ? "recipe-push-prune" : "recipe-push";
+
 export const runRecipePush = async (options: RecipePushOptions): Promise<ExecutionResult[]> => {
   const logger = toLogger(options);
   // Workspace-wide path → itemId cache. Shared between the AuthoringApiClient
@@ -716,7 +727,7 @@ export const runRecipePush = async (options: RecipePushOptions): Promise<Executi
 
   const isDryRun = Boolean(options.whatIf);
   if (!isDryRun) {
-    ensureAllowWrite(tenant.root, tenant.envName, options.allowWrite, "recipe-push");
+    ensureAllowWrite(tenant.root, tenant.envName, options.allowWrite, pushRiskOperation(options));
   }
 
   // One rollback-log scope per `recipe push` invocation. The file at

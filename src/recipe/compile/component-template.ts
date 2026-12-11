@@ -53,6 +53,7 @@ import {
   joinPath,
   resolveComponentFoldersBucketPath,
   resolveComponentTemplateParent,
+  resolveContentTemplateParent,
   resolvePresentationDesignParametersBucketPath,
   resolveRenderingParent,
   sharedField,
@@ -765,7 +766,7 @@ function emitRendering({
   const sectionName = resolveSectionName(recipe, context);
   const renderingParentPath = resolveRenderingParent(context, sectionName);
   const renderingPath = joinPath(renderingParentPath, recipe.name);
-  const datasourceField = resolveDatasourceTemplateField(recipe, site);
+  const datasourceField = resolveDatasourceTemplateField(recipe, context, sectionName);
 
   const fields: FieldValue[] = [
     sharedField(RENDERING_FIELDS.COMPONENT_NAME, { kind: "string", value: recipe.name }),
@@ -856,8 +857,9 @@ function emitRendering({
 /**
  * Resolve the rendering's `Datasource Template` shared field. Four cases:
  *   1. Explicit `datasource.templates` array (≥1 handle) → multi-template
- *      "compatible-datasources" pattern (`ref-recipe-list`; the Pages
- *      picker surfaces items conforming to ANY listed template).
+ *      "compatible-datasources" pattern (`ref-recipe-list`, pipe-joined
+ *      GUIDs; the Pages picker surfaces items conforming to ANY listed
+ *      template).
  *   2. Explicit `datasource.template` handle → the separate
  *      ContentTemplateRecipe (single compatible-data-source).
  *   3. Inline `fields:` (recipe has ≥1 field) → the component template IS
@@ -867,11 +869,25 @@ function emitRendering({
  *      its "create or pick a datasource" prompt on this field being
  *      non-empty, so an empty value makes a layout-only rendering
  *      droppable without an authoring prompt.
+ *
+ * Cases 2 and 3 write the template's content-tree PATH, the form the
+ * Sitecore-shipped (SXA) renderings use. Pages resolves either a path or
+ * a GUID, but the SitecoreAI Agent API (behind the Marketer MCP's
+ * `set_component_datasource` / `add_component_on_page`) only resolves a
+ * path: with a GUID it answers "Component … does not accept a datasource"
+ * (422), so agents can't wire datasources on recipe-made renderings.
+ * Case 2 falls back to the GUID when the referenced content template
+ * isn't in the compiled set (its path is unknown here). Case 1 keeps the
+ * pipe-joined GUIDs: the Agent API accepts neither a pipe list of paths
+ * nor `Additional compatible templates`, so no form makes multi-template
+ * renderings work there, and GUIDs keep today's Pages behaviour.
  */
 const resolveDatasourceTemplateField = (
   recipe: ComponentTemplateRecipeParsed,
-  site: string
+  context: CompileContext,
+  sectionName: string | undefined
 ): FieldValue | undefined => {
+  const site = siteOf(context);
   const datasourceTemplates = recipe.datasource?.templates;
   if (datasourceTemplates?.length) {
     return sharedField(RENDERING_FIELDS.DATASOURCE_TEMPLATE, {
@@ -880,15 +896,24 @@ const resolveDatasourceTemplateField = (
     });
   }
   if (recipe.datasource?.template) {
+    const handle = recipe.datasource.template.handle;
+    const contentTemplate = context.contentTemplatesByHandle?.get(handle);
+    if (contentTemplate) {
+      const parent = resolveContentTemplateParent(context, contentTemplate.meta?.tax?.group);
+      return sharedField(RENDERING_FIELDS.DATASOURCE_TEMPLATE, {
+        kind: "string",
+        value: joinPath(parent, contentTemplate.name),
+      });
+    }
     return sharedField(RENDERING_FIELDS.DATASOURCE_TEMPLATE, {
       kind: "ref-recipe",
-      refKey: templateId(site, recipe.datasource.template.handle),
+      refKey: templateId(site, handle),
     });
   }
   if ((recipe.fields?.length ?? 0) > 0) {
     return sharedField(RENDERING_FIELDS.DATASOURCE_TEMPLATE, {
-      kind: "ref-recipe",
-      refKey: templateId(site, recipe.handle),
+      kind: "string",
+      value: joinPath(resolveComponentTemplateParent(context, sectionName), recipe.name),
     });
   }
   return undefined;

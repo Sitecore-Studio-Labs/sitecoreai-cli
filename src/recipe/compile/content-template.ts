@@ -9,7 +9,7 @@ import {
 import { defaultPolicyForRecipe } from "../runtime/policy";
 import { DEFAULT_ICON } from "../ir/sitecore-templates";
 import { type ContentTemplateRecipe, ContentTemplateRecipeSchema } from "../schema/recipe";
-import { joinPath, siteOf, type CompileContext } from "./shared";
+import { resolveContentTemplateParent, siteOf, type CompileContext } from "./shared";
 import { ensureContentModelsGroupFolder } from "./folders";
 import { emitDatasourceTemplate } from "./datasource-template";
 
@@ -45,11 +45,9 @@ export function compileContentTemplateRecipe(
         group,
         emittedFolders
       );
-      parentPath = joinPath(context.contentModelsRoot, group);
       parentRefKey = groupRefKey;
-    } else {
-      parentPath = context.contentModelsRoot;
     }
+    parentPath = resolveContentTemplateParent(context, group);
   }
 
   const policy = defaultPolicyForRecipe(recipe.kind);

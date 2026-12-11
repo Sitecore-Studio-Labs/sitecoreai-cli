@@ -33,7 +33,7 @@ describe("sitecore api items", () => {
     });
     await fetchItemMetadata(env, "master", "/sitecore/content", "singleItem", filter, false);
     let [, query, variables] = runGraphQL.mock.calls[0];
-    expect(variables.scope).toBe("SingleItem");
+    expect(variables.scope).toBe("SINGLE_ITEM");
     expect(String(query)).toContain("dataSignature");
     expect(String(query)).not.toContain("dataSignature(debug: true)");
 
@@ -51,7 +51,7 @@ describe("sitecore api items", () => {
     });
     await fetchItemMetadata(env, "master", "/sitecore/content", "itemAndChildren", filter, true);
     [, query, variables] = runGraphQL.mock.calls[1];
-    expect(variables.scope).toBe("ItemAndChildren");
+    expect(variables.scope).toBe("ITEM_AND_CHILDREN");
     expect(String(query)).toContain("dataSignature(debug: true)");
 
     runGraphQL.mockResolvedValueOnce({
@@ -68,7 +68,7 @@ describe("sitecore api items", () => {
     });
     await fetchItemMetadata(env, "master", "/sitecore/content", "descendantsOnly", filter, false);
     [, , variables] = runGraphQL.mock.calls[2];
-    expect(variables.scope).toBe("DescendantsOnly");
+    expect(variables.scope).toBe("DESCENDANTS_ONLY");
 
     runGraphQL.mockResolvedValueOnce({
       serialize: [
@@ -84,7 +84,12 @@ describe("sitecore api items", () => {
     });
     await fetchItemMetadata(env, "master", "/sitecore/content", "unknown", filter, false);
     [, , variables] = runGraphQL.mock.calls[3];
-    expect(variables.scope).toBe("ItemAndDescendants");
+    expect(variables.scope).toBe("ITEM_AND_DESCENDANTS");
+
+    runGraphQL.mockResolvedValueOnce({ serialize: [] });
+    await fetchItemMetadata(env, "master", "/sitecore/content", "ITEM_AND_CHILDREN", filter, false);
+    [, , variables] = runGraphQL.mock.calls[4];
+    expect(variables.scope).toBe("ITEM_AND_CHILDREN");
   });
 
   it("parses item data and derives missing signatures", async () => {

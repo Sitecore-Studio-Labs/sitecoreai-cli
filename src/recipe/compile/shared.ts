@@ -462,6 +462,22 @@ export function versionedField(fieldGuid: string, value: FieldValue["value"]): F
  *   - With section only → `<templatesRoot>/<section>` (mid-migration fallback).
  *   - Without section → `<templatesRoot>` (legacy flat layout).
  */
+/**
+ * Parent path of a `ContentTemplateRecipe`'s template item:
+ * `<contentModelsRoot>/<group>`, `<contentModelsRoot>`, or (legacy flat
+ * layout, no `contentModelsRoot`) `templatesRoot`. Shared by
+ * `compileContentTemplateRecipe` (which creates the item there) and the
+ * component compiler (which writes the template's PATH into a rendering's
+ * `Datasource Template` field), so the two can't drift apart.
+ */
+export const resolveContentTemplateParent = (
+  context: CompileContext,
+  group: string | undefined
+): string => {
+  if (!context.contentModelsRoot) return context.templatesRoot;
+  return group ? joinPath(context.contentModelsRoot, group) : context.contentModelsRoot;
+};
+
 export const resolveComponentTemplateParent = (
   context: CompileContext,
   section: string | undefined

@@ -217,7 +217,7 @@ describe("compileComponentTemplateRecipe — cta-button worked example", () => {
     });
   });
 
-  it("rendering carries componentName, ref-recipe Datasource Template + Parameters Template", () => {
+  it("rendering carries componentName, Datasource Template (template path) + Parameters Template", () => {
     const op = onlyOp(ir.operations, "CreateItem", (o) => o.id === renderingId(SITE, HANDLE));
     expect(op.parent).toEqual({ kind: "ref-path", value: CONTEXT.renderingsRoot });
     expect(op.templateOf).toBe(SITECORE_TEMPLATES.RENDERING);
@@ -226,9 +226,12 @@ describe("compileComponentTemplateRecipe — cta-button worked example", () => {
       kind: "string",
       value: "CtaButton",
     });
+    // The PATH of the component's own (inline-fields) template, not its
+    // GUID: the Agent API behind the Marketer MCP only resolves a path.
+    const tpl = onlyOp(ir.operations, "CreateItem", (o) => o.id === templateId(SITE, HANDLE));
     expect(findField(op.fields, RENDERING_FIELDS.DATASOURCE_TEMPLATE)?.value).toEqual({
-      kind: "ref-recipe",
-      refKey: templateId(SITE, HANDLE),
+      kind: "string",
+      value: tpl.path,
     });
     expect(findField(op.fields, RENDERING_FIELDS.PARAMETERS_TEMPLATE)?.value).toEqual({
       kind: "ref-recipe",
@@ -1216,9 +1219,14 @@ describe("compileComponentTemplateRecipe — layout-only (no fields, no datasour
       "CreateItem",
       (o) => o.id === renderingId(SITE, "with-fields@1")
     );
+    const tpl = onlyOp(
+      ir2.operations,
+      "CreateItem",
+      (o) => o.id === templateId(SITE, "with-fields@1")
+    );
     expect(findField(op.fields, RENDERING_FIELDS.DATASOURCE_TEMPLATE)?.value).toEqual({
-      kind: "ref-recipe",
-      refKey: templateId(SITE, "with-fields@1"),
+      kind: "string",
+      value: tpl.path,
     });
   });
 
@@ -1236,9 +1244,46 @@ describe("compileComponentTemplateRecipe — layout-only (no fields, no datasour
       "CreateItem",
       (o) => o.id === renderingId(SITE, "explicit-ds@1")
     );
+    // The referenced content template isn't in the compiled set, so its
+    // path is unknown: fall back to its GUID.
     expect(findField(op.fields, RENDERING_FIELDS.DATASOURCE_TEMPLATE)?.value).toEqual({
       kind: "ref-recipe",
       refKey: templateId(SITE, "shared-author@1"),
+    });
+  });
+
+  it("writes the content template's path when the explicit datasource.template is in the compiled set", () => {
+    const withExplicitDatasource: Recipe = {
+      ...layoutRecipe,
+      // The set compile needs a placeholderSettingsRoot for placeholders;
+      // this test is only about the Datasource Template field.
+      placeholders: undefined,
+      handle: "explicit-ds@1",
+      name: "explicit-ds",
+      displayName: "Explicit Datasource",
+      datasource: { template: { handle: "shared-author@1" } },
+    };
+    const author: Recipe = {
+      schemaVersion: "1",
+      kind: "content-template",
+      handle: "shared-author@1",
+      name: "Author",
+      displayName: "Author",
+      meta: { tax: { group: "People" } },
+      fields: [{ name: "Name", shape: "text", sitecore: { type: "single-line-text" } }],
+    } as Recipe;
+    const ctx: CompileContext = {
+      ...CONTEXT,
+      contentModelsRoot: "/sitecore/templates/Project/test-site/Content Models",
+    };
+    const irs = compileRecipeSet([author, withExplicitDatasource], ctx);
+    const ops = irs.flatMap((i) => i.operations);
+    const rendering = onlyOp(ops, "CreateItem", (o) => o.id === renderingId(SITE, "explicit-ds@1"));
+    const tpl = onlyOp(ops, "CreateItem", (o) => o.id === templateId(SITE, "shared-author@1"));
+    expect(tpl.path).toBe("/sitecore/templates/Project/test-site/Content Models/People/Author");
+    expect(findField(rendering.fields, RENDERING_FIELDS.DATASOURCE_TEMPLATE)?.value).toEqual({
+      kind: "string",
+      value: tpl.path,
     });
   });
 

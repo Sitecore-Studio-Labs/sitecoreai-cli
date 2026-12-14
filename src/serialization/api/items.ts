@@ -41,17 +41,21 @@ mutation($commands: [ItemCommand], $minimumLogLevel: LogLevel) {
   }
 }`;
 
+// The management schema's TreeScope enum uses GraphQL enum names (SINGLE_ITEM, ...);
+// any other spelling is refused as "Variable '$scope' is invalid". Accepts the module
+// spelling (singleItem), the TreeScope enum (SingleItem) and the GraphQL name itself.
 const mapScope = (scope: string): string => {
-  if (scope.toLowerCase() === "singleitem") {
-    return "SingleItem";
+  const key = scope.toLowerCase().replace(/_/g, "");
+  if (key === "singleitem") {
+    return "SINGLE_ITEM";
   }
-  if (scope.toLowerCase() === "itemandchildren") {
-    return "ItemAndChildren";
+  if (key === "itemandchildren") {
+    return "ITEM_AND_CHILDREN";
   }
-  if (scope.toLowerCase() === "descendantsonly") {
-    return "DescendantsOnly";
+  if (key === "descendantsonly") {
+    return "DESCENDANTS_ONLY";
   }
-  return "ItemAndDescendants";
+  return "ITEM_AND_DESCENDANTS";
 };
 
 const parseItemData = (data: unknown, database?: string): ItemData => {
